@@ -6,7 +6,7 @@ from matplotlib.colors import Normalize
 
 
 
-def plot_vector(values, reconstructed_values):
+def plot_vector(values, reconstructed_values, title=None):
     values = np.asarray(values)
     reconstructed_values = np.asarray(reconstructed_values)
 
@@ -28,21 +28,27 @@ def plot_vector(values, reconstructed_values):
         ax.set_title(f"{title} ({grid.shape[0]} × {grid.shape[1]})")
 
     fig.colorbar(image, ax=axes, label="Value")
+    if title is not None:
+        fig.suptitle(title)
     #plt.show()
 
 
-def plot_erreur_threshold(values):
+def plot_erreur_threshold(values, title=None):
     errors, thresholds = zip(*values)
 
     _, ax = plt.subplots()
     ax.plot(thresholds, errors, marker="o")
     ax.set(xlabel="Threshold", ylabel="RMSE")
+    if title is not None:
+        ax.set_title(title)
     ax.grid(alpha=0.3)
     #plt.show()
 
 
-def plot_histogramme(counts, edges):
+def plot_histogramme(counts, edges, title=None):
     _, ax = plt.subplots()
     ax.bar(edges[:-1], counts, width=np.diff(edges), align="edge", edgecolor="black")
     ax.set(xlabel="Detail coefficient", ylabel="Count")
+    if title is not None:
+        ax.set_title(title)
     #plt.show()

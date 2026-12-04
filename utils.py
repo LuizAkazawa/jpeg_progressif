@@ -1,43 +1,7 @@
 import numpy as np
 from PIL import Image
 
-
-TABLEAU_TEST_256 = [
-    -2.0, 4.0, 4.0, -5.0, 9.0, -5.0, -7.0, -8.0,
-    7.0, -3.0, -9.0, -6.0, 4.0, 0.0, -1.0, -5.0,
-    3.0, 9.0, 7.0, -9.0, 6.0, 4.0, 0.0, 1.0,
-    6.0, -6.0, 9.0, 7.0, 1.0, 5.0, -8.0, -5.0,
-    -5.0, -3.0, 5.0, -2.0, -5.0, 7.0, -6.0, -2.0,
-    2.0, 9.0, 3.0, -8.0, -8.0, 1.0, -4.0, -3.0,
-    9.0, 4.0, 1.0, 6.0, 9.0, 9.0, 6.0, 6.0,
-    7.0, -2.0, -3.0, -8.0, -6.0, 7.0, 0.0, 1.0,
-    -9.0, -1.0, -6.0, -1.0, 0.0, -4.0, 4.0, -1.0,
-    6.0, -5.0, 7.0, 8.0, 1.0, -9.0, 5.0, 1.0,
-    -4.0, -8.0, 4.0, 4.0, -2.0, -8.0, 0.0, 8.0,
-    9.0, -6.0, 0.0, 3.0, 6.0, 2.0, -1.0, -4.0,
-    2.0, -2.0, -2.0, 0.0, 4.0, -7.0, -7.0, -1.0,
-    -8.0, -8.0, -2.0, -8.0, -5.0, 5.0, 0.0, -7.0,
-    6.0, 2.0, -9.0, 8.0, 1.0, 3.0, 9.0, 0.0,
-    -7.0, -9.0, 6.0, 4.0, -4.0, 0.0, -6.0, -1.0,
-    7.0, -3.0, -5.0, 4.0, 4.0, -4.0, 0.0, 4.0,
-    -3.0, -4.0, 7.0, -7.0, -6.0, -8.0, -8.0, -2.0,
-    6.0, -2.0, 4.0, 8.0, -8.0, 1.0, 5.0, -8.0,
-    8.0, -3.0, 8.0, -7.0, 1.0, 5.0, -4.0, -8.0,
-    3.0, 7.0, 1.0, 4.0, 5.0, -4.0, -8.0, 1.0,
-    -3.0, 1.0, -5.0, 3.0, -1.0, -2.0, 7.0, 3.0,
-    -6.0, -6.0, 6.0, -2.0, 7.0, -6.0, -8.0, -1.0,
-    3.0, 0.0, -5.0, 3.0, 4.0, 7.0, -8.0, -4.0,
-    5.0, 4.0, -1.0, -5.0, 9.0, -7.0, -8.0, -8.0,
-    7.0, -4.0, 8.0, -5.0, 4.0, 2.0, -5.0, 7.0,
-    8.0, 7.0, 9.0, 0.0, -7.0, 6.0, -8.0, 5.0,
-    1.0, -6.0, 1.0, -9.0, 1.0, 2.0, 2.0, -7.0,
-    2.0, -4.0, 9.0, 7.0, -3.0, 8.0, 1.0, -4.0,
-    3.0, 4.0, 1.0, 2.0, 8.0, -9.0, -9.0, 8.0,
-    -4.0, -4.0, 1.0, 4.0, -2.0, -9.0, -9.0, 0.0,
-    2.0, -4.0, 2.0, 3.0, -6.0, -7.0, -1.0, -2.0,
-]
-
-def decomposition_step(tableau: list, threshold: float, size_tableau=None):
+def decomposition_step(tableau: list, size_tableau=None):
     next_tableau = tableau.copy()
 
     if size_tableau is None:
@@ -47,10 +11,7 @@ def decomposition_step(tableau: list, threshold: float, size_tableau=None):
 
     for i in range(0, size_tableau // 2):
         new_value = (tableau[step] + tableau[step + 1]) / 2
-
         new_detail = (tableau[step] - tableau[step + 1]) / 2
-        if abs(new_detail) <= threshold:
-            new_detail = 0
 
         next_tableau[i] = new_value
         next_tableau[i + size_tableau // 2] = new_detail
@@ -59,14 +20,14 @@ def decomposition_step(tableau: list, threshold: float, size_tableau=None):
     return next_tableau
 
 
-def decomposition_complete(tableau: list, threshold: float):
+def decomposition_complete(tableau: list):
     next_tableau = tableau.copy()
 
     size_tableau = len(tableau)
     n_iter = int(np.log2(size_tableau))
 
     for _ in range(n_iter):
-        next_tableau = decomposition_step(next_tableau, threshold, size_tableau)
+        next_tableau = decomposition_step(next_tableau, size_tableau)
         size_tableau = size_tableau // 2
     return next_tableau
 
@@ -99,6 +60,16 @@ def composition_complete(tableau: list):
     return next_tableau
 
 
+def appliquer_seuil(tableau_decompose: list, seuil: float):
+    next_tableau = tableau_decompose.copy()
+
+    for i in range(1, len(next_tableau)):
+        if abs(next_tableau[i]) <= seuil:
+            next_tableau[i] = 0
+
+    return next_tableau
+
+
 def calculer_erreur_rmse(tableau_in: list, tableau_out: list):
     size_tableau = len(tableau_in)
     total_sum = 0
@@ -113,10 +84,12 @@ def func_erreur_threshold(tableau_in: list, max_threshold: float, num_samples: i
     step_threshold = max_threshold / num_samples
     threshold = 0
 
+    tableau_decomp = decomposition_complete(tableau_in)
     values_erreur_threshold = []
 
     for _ in range(num_samples):
-        tableau_out = full_decomp_comp(tableau_in, threshold)
+        tableau_seuil = appliquer_seuil(tableau_decomp, threshold)
+        tableau_out = composition_complete(tableau_seuil)
         erreur = calculer_erreur_rmse(tableau_in, tableau_out)
         values_erreur_threshold.append((erreur, threshold))
 
@@ -138,19 +111,20 @@ def calculer_histogramme(tableau_details: list, n_bins: int):
 
 
 def full_decomp_comp(tableau: list, threshold: float):
-    next_tableau = decomposition_complete(tableau, threshold)
+    next_tableau = decomposition_complete(tableau)
+    next_tableau = appliquer_seuil(next_tableau, threshold)
     next_tableau = composition_complete(next_tableau)
     return next_tableau
 
 
 def test_decomp_comp(tableau: list):
-    next_tableau = decomposition_step(tableau, 0)
+    next_tableau = decomposition_step(tableau)
     next_tableau = composition_step(next_tableau)
     return np.allclose(next_tableau, tableau, rtol=1e-05, atol=1e-08)
 
 
 def test_full_decomp_comp(tableau: list):
-    next_tableau = decomposition_complete(tableau, 0)
+    next_tableau = decomposition_complete(tableau)
     next_tableau = composition_complete(next_tableau)
     return np.allclose(next_tableau, tableau, rtol=1e-05, atol=1e-08)
 
