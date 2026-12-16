@@ -12,31 +12,31 @@ from utils import ( open_file,
 
 from chart import plot_erreur_threshold
 
-NB_POINTS = 64
-SEUIL = 0.05
-MAX_SEUIL = 0.4
+NB_POINTS = 32
+SEUIL = 0.5
+MAX_SEUIL = 4
 
 
 def main():
     points = open_file("figures/sh512.d")
     dessiner_polygone(points, title="Original")
 
-    # Decomposition without thresholding (preserves all details)
+    # Decomposition without thresholding
     decomp = decomposition_complete(points, nb_points=NB_POINTS)
     dessiner_polygone(decomp, nb_points=NB_POINTS, title=f"Decomposed ({NB_POINTS} points)")
 
-    # Exact reconstruction check (no threshold)
+    # Exact reconstruction check
     recomp_exact = composition_complete(decomp, size_tableau=NB_POINTS)
     print("Identical (no threshold): ", np.allclose(points, recomp_exact))
     print("Erreur RMSE (Original vs Exact Recomp): ", calculer_erreur_rmse(points, recomp_exact))
 
-    # Compression with threshold (kept separate from decomp)
+    # Compression with threshold
     decomp_seuil = appliquer_seuil(decomp, SEUIL, NB_POINTS)
     recomp_seuil = composition_complete(decomp_seuil, size_tableau=NB_POINTS)
     dessiner_polygone(recomp_seuil, title=f"Reconstructed (seuil = {SEUIL})")
     print(f"Erreur RMSE (Original vs Compressed, seuil={SEUIL}): ", calculer_erreur_rmse(points, recomp_seuil))
 
-    # Low-resolution vertex deformation using full-detail decomp
+    # Low-resolution vertex deformation using full decomp
     points_changed_decomp = change_points(decomp)
     dessiner_polygone(points_changed_decomp, nb_points=NB_POINTS, title=f"Decomposed + points moved ({NB_POINTS} points)")
 
