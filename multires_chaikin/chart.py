@@ -1,8 +1,5 @@
-from math import isqrt
-
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import Normalize
 
 def plot_erreur_threshold(values, title=None):
     errors, thresholds = zip(*values)

@@ -1,6 +1,4 @@
 import numpy as np
-from PIL import Image
-
 
 def open_file(figure_path):
     points = np.loadtxt(figure_path)
@@ -24,7 +22,7 @@ def decomposition_step(points : list, size_tableau=None):
 
     return new_points
 
-def decomposition_complete(points : list, nb_points : int):
+def decomposition_complete(points : list, nb_points : int = 4):
     if nb_points < 4:
         nb_points = 4
     new_points = points.copy()
@@ -39,6 +37,9 @@ def decomposition_complete(points : list, nb_points : int):
 
 def composition_step(points : list, size_tableau=None):
     new_points = points.copy()
+
+    if size_tableau is None:
+        size_tableau = len(points) // 2
 
     for i in range(size_tableau):
         x_x0 = (3/4) * (points[i][0] + points[size_tableau + i][0]) + (1/4) * (points[(i + 1) % size_tableau][0] - points[size_tableau + (i + 1) % size_tableau][0])
@@ -86,41 +87,43 @@ def calculer_erreur_rmse(points_in: list, points_out: list):
     return np.sqrt(total_sum / size_tableau)
 
 
-def func_erreur_threshold(points_in: list, max_threshold: float, num_samples: int, nb_points : int = 4):
-    step_threshold = max_threshold / num_samples
-    threshold = 0
-
+def func_erreur_threshold(points_in: list, max_threshold: float, num_samples: int = 20, nb_points : int = 4):
     points_decomp = decomposition_complete(points_in, nb_points)
     values_erreur_threshold = []
 
-    for _ in range(num_samples):
-        points_seuil = appliquer_seuil(points_decomp, threshold)
-        point_out = composition_complete(points_seuil)
+    for threshold in np.linspace(0, max_threshold, num_samples):
+        points_seuil = appliquer_seuil(points_decomp, threshold, nb_points)
+        point_out = composition_complete(points_seuil, nb_points)
         erreur = calculer_erreur_rmse(points_in, point_out)
         values_erreur_threshold.append((erreur, threshold))
-
-        threshold += step_threshold
 
     return values_erreur_threshold
 
 def change_points(points_decomp : list): #low res
     points = points_decomp.copy()
-    points[1][0] -= 0
+    points[0][0] -= 3
+    points[0][1] -= 0
+
+    points[1][0] -= 2
     points[1][1] -= 0
+
+    points[2][0] -= 2
+    points[2][1] -= 1
+
     return points
 
 
 
-def calculer_histogramme(tableau_details: list, n_bins: int):
-    details = np.abs(tableau_details[1:])
+def calculer_histogramme(tableau_details: list, n_bins: int, nb_points: int = 4):
+    details = np.linalg.norm(tableau_details[nb_points:], axis=1)
     counts, edges = np.histogram(details, bins=n_bins)
     return counts, edges
 
 
-def full_decomp_comp(tableau: list, threshold: float):
-    next_tableau = decomposition_complete(tableau)
-    next_tableau = appliquer_seuil(next_tableau, threshold)
-    next_tableau = composition_complete(next_tableau)
+def full_decomp_comp(tableau: list, threshold: float, nb_points: int = 4):
+    next_tableau = decomposition_complete(tableau, nb_points)
+    next_tableau = appliquer_seuil(next_tableau, threshold, nb_points)
+    next_tableau = composition_complete(next_tableau, nb_points)
     return next_tableau
 
 
@@ -130,7 +133,7 @@ def test_decomp_comp(tableau: list):
     return np.allclose(next_tableau, tableau, rtol=1e-05, atol=1e-08)
 
 
-def test_full_decomp_comp(tableau: list):
-    next_tableau = decomposition_complete(tableau)
-    next_tableau = composition_complete(next_tableau)
+def test_full_decomp_comp(tableau: list, nb_points: int = 4):
+    next_tableau = decomposition_complete(tableau, nb_points)
+    next_tableau = composition_complete(next_tableau, nb_points)
     return np.allclose(next_tableau, tableau, rtol=1e-05, atol=1e-08)
