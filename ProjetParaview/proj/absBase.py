@@ -1,4 +1,6 @@
 # state file generated using paraview version 6.2.1
+import os
+import sys
 import paraview
 paraview.compatibility.major = 6
 paraview.compatibility.minor = 2
@@ -18,10 +20,11 @@ renderView1.Set(
     ViewSize=[1625, 1069],
     InteractionMode='2D',
     AxesGrid='Grid Axes 3D Actor',
-    CenterOfRotation=[2.0, 46.45000076293945, 0.0],
-    CameraPosition=[6.018258351802081, 44.877241737983624, 64.20057971900106],
-    CameraFocalPoint=[6.018258351802081, 44.877241737983624, 0.0],
-    CameraViewUp=[0.0057175959505761905, 0.999983654414684, 0.0],
+    CameraParallelProjection=1,
+    CameraViewUp=[0.0, 1.0, 0.0],
+    UseColorPaletteForBackground=0,
+    BackgroundColorMode='Single Color',
+    Background=[0.95, 0.96, 0.98],
 )
 
 SetActiveView(None)
@@ -44,12 +47,29 @@ SetActiveView(renderView1)
 # setup the data processing pipelines
 # ----------------------------------------------------------------
 
+# PARIS = (48.8566° N, 2.3522° E)
+# GRENOBLE = (45.1667° N, 5.7167° E)
+
+# read file path from CLI argument
+if len(sys.argv) < 5:
+    print("Usage: pvpython projetParaview.py <nomdeFichier> [long lat t1 t2 ...]")
+    sys.exit(1)
+
+file_path = os.path.abspath(sys.argv[1])
+lon = float(sys.argv[2])
+lat = float(sys.argv[3])
+temps = [float(t) for t in sys.argv[4:]]
+
 # create a new 'NetCDF Reader'
-outputnc = NetCDFReader(registrationName='output.nc', FileName=['/Users/luizakazawa/Documents/Code/Visu_Donne/jpeg_progressif/jpeg_progressif/ProjetParaview/new/output.nc'])
+outputnc = NetCDFReader(registrationName='output.nc', FileName=[file_path])
 outputnc.Set(
     Dimensions='(latitude, longitude)',
     SphericalCoordinates=0,
 )
+
+# execute the reader so we can query the actual grid extent [imin, imax, jmin, jmax, kmin, kmax]
+outputnc.UpdatePipeline()
+extent = list(outputnc.GetDataInformation().GetExtent())
 
 # create a new 'Calculator'
 calculatorTemp = Calculator(registrationName='CalculatorTemp', Input=outputnc)
@@ -61,25 +81,34 @@ calculatorTemp.Set(
 # create a new 'Extract Subset'
 extractSubset1 = ExtractSubset(registrationName='ExtractSubset1', Input=calculatorTemp)
 extractSubset1.Set(
-    VOI=[0, 2800, 0, 1790, 0, 0],
-    SampleRateI=50,
-    SampleRateJ=50,
+    VOI=extent,
+    SampleRateI=40,
+    SampleRateJ=40,
+)
+
+# drop invalid/missing border cells outside the AROME footprint (-273 C padding)
+validTemp = Threshold(registrationName='ValidTemp', Input=extractSubset1)
+validTemp.Set(
+    Scalars=['POINTS', 'Celsius'],
+    LowerThreshold=-50.0,
+    UpperThreshold=100.0,
 )
 
 # create a new 'Extract Surface'
-extractSurface1 = ExtractSurface(registrationName='ExtractSurface1', Input=extractSubset1)
+extractSurface1 = ExtractSurface(registrationName='ExtractSurface1', Input=validTemp)
 
 # create a new 'Triangulate'
 triangulate1 = Triangulate(registrationName='Triangulate1', Input=extractSurface1)
 
 # create a new 'Loop Subdivision'
 loopSubdivision1 = LoopSubdivision(registrationName='LoopSubdivision1', Input=triangulate1)
+loopSubdivision1.NumberofSubdivisions = 3
 
 # create a new 'Contour'
 contour3 = Contour(registrationName='Contour3', Input=loopSubdivision1)
 contour3.Set(
     ContourBy=['POINTS', 'Celsius'],
-    Isosurfaces=[10.0],
+    Isosurfaces=temps,
     PointMergeMethod='Uniform Binning',
 )
 
@@ -93,7 +122,7 @@ calculatorWind.Set(
 # create a new 'Extract Subset'
 extractSubset2 = ExtractSubset(registrationName='ExtractSubset2', Input=calculatorWind)
 extractSubset2.Set(
-    VOI=[0, 2800, 0, 1790, 0, 0],
+    VOI=extent,
     SampleRateI=80,
     SampleRateJ=80,
 )
@@ -114,28 +143,28 @@ threshold1 = Threshold(registrationName='Threshold1', Input=glyph1)
 threshold1.Set(
     Scalars=['POINTS', 'WindVectors'],
     LowerThreshold=2.77,
-    UpperThreshold=10.692359446169515,
+    UpperThreshold=50.0,
 )
 
 # ----------------------------------------------------------------
 # setup the visualization in view 'renderView1'
 # ----------------------------------------------------------------
 
-# show data from calculatorTemp
-calculatorTempDisplay = Show(calculatorTemp, renderView1, 'RectilinearGridRepresentation')
+# show data from loopSubdivision1 (calculatorTemp stays hidden)
+loopSubdivision1Display = Show(loopSubdivision1, renderView1, 'GeometryRepresentation')
 
-# get color transfer function/color map for 'Celsius'
+# compute valid temperature range from the current file
+validTemp.UpdatePipeline()
+t_min, t_max = validTemp.PointData['Celsius'].GetRange()
+
+# get color transfer function/color map for 'Celsius' (continuous weather preset)
 celsiusLUT = GetColorTransferFunction('Celsius')
-celsiusLUT.Set(
-    RGBPoints=GenerateRGBPoints(
-        range_min=-14.874978982346988,
-        range_max=17.746612548828125,
-    ),
-    ScalarRangeInitialized=1.0,
-)
+celsiusLUT.Discretize = 0
+celsiusLUT.ApplyPreset('Spectral_lowBlue', True)
+celsiusLUT.RescaleTransferFunction(t_min, t_max)
 
 # trace defaults for the display properties.
-calculatorTempDisplay.Set(
+loopSubdivision1Display.Set(
     Representation='Surface',
     ColorArrayName=['POINTS', 'Celsius'],
     LookupTable=celsiusLUT,
@@ -144,13 +173,13 @@ calculatorTempDisplay.Set(
 )
 
 # init the 'Piecewise Function' selected for 'OSPRayScaleFunction'
-calculatorTempDisplay.OSPRayScaleFunction.Points = [37.35310363769531, 0.0, 0.5, 0.0, 276.8288269042969, 1.0, 0.5, 0.0]
+#calculatorTempDisplay.OSPRayScaleFunction.Points = [37.35310363769531, 0.0, 0.5, 0.0, 276.8288269042969, 1.0, 0.5, 0.0]
 
 # init the 'Piecewise Function' selected for 'ScaleTransferFunction'
-calculatorTempDisplay.ScaleTransferFunction.Points = [37.35310363769531, 0.0, 0.5, 0.0, 276.8288269042969, 1.0, 0.5, 0.0]
+#calculatorTempDisplay.ScaleTransferFunction.Points = [37.35310363769531, 0.0, 0.5, 0.0, 276.8288269042969, 1.0, 0.5, 0.0]
 
 # init the 'Piecewise Function' selected for 'OpacityTransferFunction'
-calculatorTempDisplay.OpacityTransferFunction.Points = [37.35310363769531, 0.0, 0.5, 0.0, 276.8288269042969, 1.0, 0.5, 0.0]
+#calculatorTempDisplay.OpacityTransferFunction.Points = [37.35310363769531, 0.0, 0.5, 0.0, 276.8288269042969, 1.0, 0.5, 0.0]
 
 # show data from contour3
 contour3Display = Show(contour3, renderView1, 'GeometryRepresentation')
@@ -158,10 +187,12 @@ contour3Display = Show(contour3, renderView1, 'GeometryRepresentation')
 # trace defaults for the display properties.
 contour3Display.Set(
     Representation='Surface',
-    AmbientColor=[1.0, 0.0, 1.0],
+    AmbientColor=[0.15, 0.15, 0.15],
     ColorArrayName=['POINTS', ''],
-    DiffuseColor=[1.0, 0.0, 1.0],
-    LineWidth=2.0,
+    DiffuseColor=[0.15, 0.15, 0.15],
+    Opacity=0.75,
+    Translation=[0.0, 0.0, 0.02],
+    LineWidth=1.5,
     DataAxesGrid='Grid Axes Representation',
     PolarAxes='Polar Axes Representation',
 )
@@ -181,7 +212,11 @@ threshold1Display = Show(threshold1, renderView1, 'UnstructuredGridRepresentatio
 # trace defaults for the display properties.
 threshold1Display.Set(
     Representation='Surface',
+    AmbientColor=[0.08, 0.12, 0.18],
+    DiffuseColor=[0.08, 0.12, 0.18],
+    Opacity=0.85,
     ColorArrayName=[None, ''],
+    Translation=[0.0, 0.0, 0.03],
     DataAxesGrid='Grid Axes Representation',
     PolarAxes='Polar Axes Representation',
 )
@@ -203,13 +238,15 @@ celsiusLUTColorBar.Set(
     WindowLocation='Upper Left Corner',
     Title='Celsius',
     ComponentTitle='',
+    TitleColor=[0.1, 0.1, 0.1],
+    LabelColor=[0.1, 0.1, 0.1],
 )
 
 # set color bar visibility
 celsiusLUTColorBar.Visibility = 1
 
 # show color legend
-calculatorTempDisplay.SetScalarBarVisibility(renderView1, True)
+loopSubdivision1Display.SetScalarBarVisibility(renderView1, True)
 
 # ----------------------------------------------------------------
 # setup color maps and opacity maps used in the visualization
@@ -218,10 +255,7 @@ calculatorTempDisplay.SetScalarBarVisibility(renderView1, True)
 
 # get opacity transfer function/opacity map for 'Celsius'
 celsiusPWF = GetOpacityTransferFunction('Celsius')
-celsiusPWF.Set(
-    Points=[-14.874978982346988, 0.0, 0.5, 0.0, 17.746612548828125, 1.0, 0.5, 0.0],
-    ScalarRangeInitialized=1,
-)
+celsiusPWF.RescaleTransferFunction(t_min, t_max)
 
 # ----------------------------------------------------------------
 # setup animation scene, tracks and keyframes
@@ -267,13 +301,35 @@ SetActiveSource(glyph1)
 ## You may need to add some code at the end of this python script depending on your usage, eg:
 #
 ## Render all views to see them appears
-# RenderAllViews()
+RenderAllViews()
 #
 ## Interact with the view, usefull when running from pvpython
-# Interact()
+
+# IMAGE 1
+renderView1.ResetCamera()
+Render()
+
+os.makedirs("results", exist_ok=True) 
+SaveScreenshot("results/meteo_full.png", renderView1, ImageResolution=[1625, 1069])
+Interact(renderView1)
+
+# IMAGE 2
+extractSubset1.SampleRateI = 25
+extractSubset1.SampleRateJ = 25
+extractSubset2.SampleRateI = 20
+extractSubset2.SampleRateJ = 20
+glyph1.ScaleFactor = 0.03
+
+renderView1.CameraPosition = [lon, lat, 50.0]
+renderView1.CameraFocalPoint = [lon, lat, 0.0]
+renderView1.CameraViewUp = [0.0, 1.0, 0.0]
+renderView1.CameraParallelScale = 2.0 
+
+Render()
 #
 ## Save a screenshot of the active view
-# SaveScreenshot("path/to/screenshot.png")
+SaveScreenshot("results/meteo_zoom.png", renderView1, ImageResolution=[1625, 1069])
+Interact(renderView1)
 #
 ## Save a screenshot of a layout (multiple splitted view)
 # SaveScreenshot("path/to/screenshot.png", GetLayout())
