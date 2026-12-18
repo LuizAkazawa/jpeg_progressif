@@ -211,11 +211,9 @@ threshold1Display = Show(threshold1, renderView1, 'UnstructuredGridRepresentatio
 # trace defaults for the display properties.
 threshold1Display.Set(
     Representation='Surface',
-    AmbientColor=[0.08, 0.12, 0.18],
-    DiffuseColor=[0.08, 0.12, 0.18],
-    Opacity=0.85,
+    AmbientColor=[0.0, 0.0, 0.0],
+    DiffuseColor=[0.0, 0.0, 0.0],
     ColorArrayName=[None, ''],
-    Translation=[0.0, 0.0, 0.03],
     DataAxesGrid='Grid Axes Representation',
     PolarAxes='Polar Axes Representation',
 )
