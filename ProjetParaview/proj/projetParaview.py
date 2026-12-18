@@ -190,7 +190,6 @@ contour3Display.Set(
     AmbientColor=[0.15, 0.15, 0.15],
     ColorArrayName=['POINTS', ''],
     DiffuseColor=[0.15, 0.15, 0.15],
-    Opacity=0.75,
     Translation=[0.0, 0.0, 0.02],
     LineWidth=1.5,
     DataAxesGrid='Grid Axes Representation',
